@@ -1,0 +1,214 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Tekken 3D Mobile</title>
+  <style>
+    * { box-sizing: border-box; user-select: none; -webkit-user-select: none; }
+    body { margin: 0; overflow: hidden; background: #07080c; color: #fff; font-family: sans-serif; touch-action: none; }
+    #select-screen {
+      position: fixed; inset: 0; background: radial-gradient(circle at top, #1b2238, #07080c 75%);
+      display: flex; flex-direction: column; justify-content: space-between; padding: 14px; z-index: 50;
+    }
+    .title-bar { text-align: center; }
+    .title-bar h1 { margin: 0; font-size: 24px; letter-spacing: 3px; color: #ff9f1c; text-shadow: 0 0 15px #ff2a55; }
+    .title-bar p { margin: 4px 0 0; font-size: 12px; color: #aab2c8; }
+    .roster-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 10px 0; }
+    .char-card {
+      background: rgba(255,255,255,0.07); border: 2px solid rgba(255,255,255,0.2);
+      border-radius: 10px; padding: 10px 6px; text-align: center;
+    }
+    .char-card.selected {
+      border-color: #ff9f1c; background: rgba(255, 159, 28, 0.22);
+      box-shadow: 0 0 14px rgba(255, 159, 28, 0.5); transform: scale(1.03);
+    }
+    .char-dot { width: 28px; height: 28px; border-radius: 50%; margin: 0 auto 6px; border: 2px solid #fff; }
+    .char-card h3 { margin: 0; font-size: 13px; }
+    .char-card span { font-size: 10px; color: #b8c1ec; display: block; margin-top: 2px; }
+    #char-preview {
+      background: rgba(0,0,0,0.45); border: 1px solid rgba(255,255,255,0.15);
+      border-radius: 10px; padding: 10px 12px; font-size: 12px;
+    }
+    #char-preview h2 { margin: 0 0 4px; font-size: 16px; color: #00d2ff; }
+    .combo-list { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+    .combo-tag {
+      background: rgba(255,42,85,0.25); border: 1px solid #ff2a55;
+      padding: 3px 7px; border-radius: 5px; font-size: 11px; font-weight: bold;
+    }
+    #fight-start-btn {
+      width: 100%; padding: 14px; font-size: 18px; font-weight: 900; letter-spacing: 2px;
+      color: #fff; background: linear-gradient(90deg, #ff2a55, #ff9f1c);
+      border: 2px solid #fff; border-radius: 12px; box-shadow: 0 0 20px rgba(255,42,85,0.6);
+    }
+    #hud {
+      position: absolute; top: 10px; left: 14px; right: 14px;
+      display: flex; justify-content: space-between; align-items: center; z-index: 10;
+    }
+    .fighter-info { width: 42%; }
+    .name { font-size: 11px; font-weight: 800; margin-bottom: 3px; text-shadow: 0 2px 4px #000; }
+    .bar-wrap { width: 100%; background: rgba(255,255,255,0.15); height: 16px; border: 2px solid #fff; border-radius: 4px; overflow: hidden; }
+    .hp { height: 100%; width: 100%; transition: width 0.1s ease-out; }
+    #p1-hp { background: linear-gradient(90deg, #ff2a55, #ff9f1c); }
+    #p2-hp { background: linear-gradient(90deg, #00d2ff, #3a7bd5); float: right; }
+    #timer { font-weight: 900; font-size: 22px; text-shadow: 0 0 12px #ff9f1c; }
+    #combo-ui {
+      position: absolute; top: 68px; left: 18px; color: #ffbe0b;
+      font-size: 22px; font-weight: 900; font-style: italic;
+      text-shadow: 0 0 12px #ff3b3b; pointer-events: none; z-index: 12;
+    }
+    #msg {
+      position: absolute; top: 36%; width: 100%; text-align: center;
+      font-size: 32px; font-weight: 900; letter-spacing: 2px;
+      text-shadow: 0 0 24px #ff2a55, 0 4px 10px #000; pointer-events: none; z-index: 15;
+    }
+    #post-actions {
+      display: none; position: absolute; top: 52%; left: 50%; transform: translateX(-50%);
+      gap: 12px; z-index: 25;
+    }
+    .post-btn {
+      padding: 11px 20px; font-size: 14px; font-weight: 900; color: #fff;
+      background: linear-gradient(45deg, #ff2a55, #ff9f1c); border: 2px solid #fff; border-radius: 25px;
+    }
+    .controls {
+      position: absolute; bottom: 14px; width: 100%; padding: 0 14px;
+      display: flex; justify-content: space-between; align-items: flex-end; z-index: 20;
+    }
+    .left-pad { display: flex; flex-direction: column; gap: 8px; align-items: center; }
+    .dpad { display: grid; grid-template-columns: repeat(3, 46px); grid-template-rows: repeat(3, 46px); gap: 5px; }
+    .def-row { display: flex; gap: 8px; }
+    .def-btn {
+      padding: 9px 14px; border-radius: 18px; font-size: 11px; font-weight: 800;
+      background: rgba(0, 210, 255, 0.18); border: 2px solid #00d2ff; color: #fff;
+    }
+    .actions { display: grid; grid-template-columns: repeat(2, 60px); gap: 9px; }
+    .btn {
+      background: rgba(255,255,255,0.13); border: 2px solid rgba(255,255,255,0.45);
+      color: #fff; font-weight: 900; font-size: 13px; border-radius: 50%;
+    }
+    .btn:active, .def-btn:active { background: rgba(255,165,0,0.65); border-color: #fff; transform: scale(0.92); }
+  </style>
+</head>
+<body>
+  <div id="select-screen">
+    <div class="title-bar">
+      <h1>IRON FIST 3D</h1>
+      <p>Pilih Petarungmu (Tekken 4-Limb System)</p>
+    </div>
+    <div class="roster-grid" id="roster-grid"></div>
+    <div id="char-preview">
+      <h2 id="prev-name">JIN K.</h2>
+      <div id="prev-stats">Style: Mishima Karate | HP: 105</div>
+      <div class="combo-list" id="prev-combos"></div>
+    </div>
+    <button id="fight-start-btn" onclick="launchBattle()">MULAI PERTARUNGAN</button>
+  </div>
+
+  <div id="game-container"></div>
+
+  <div id="hud">
+    <div class="fighter-info">
+      <div class="name" id="p1-name">P1</div>
+      <div class="bar-wrap"><div id="p1-hp" class="hp"></div></div>
+    </div>
+    <div id="timer">60</div>
+    <div class="fighter-info" style="text-align:right;">
+      <div class="name" id="p2-name">CPU</div>
+      <div class="bar-wrap"><div id="p2-hp" class="hp"></div></div>
+    </div>
+  </div>
+  <div id="combo-ui"></div>
+  <div id="msg"></div>
+
+  <div id="post-actions">
+    <button class="post-btn" onclick="rematch()">REMATCH</button>
+    <button class="post-btn" style="background:#2f3542;" onclick="backToSelect()">GANTI KARAKTER</button>
+  </div>
+
+  <div class="controls">
+    <div class="left-pad">
+      <div class="dpad">
+        <div></div><button class="btn" id="btn-up">↑</button><div></div>
+        <button class="btn" id="btn-left">←</button><div></div><button class="btn" id="btn-right">→</button>
+        <div></div><button class="btn" id="btn-down">↓</button><div></div>
+      </div>
+      <div class="def-row">
+        <button class="def-btn" id="btn-crouch">CROUCH</button>
+        <button class="def-btn" id="btn-guard" style="border-color:#ffbe0b;">GUARD</button>
+      </div>
+    </div>
+    <div class="actions">
+      <button class="btn" id="btn-1" style="border-color:#ff5e5e;">1 (LP)</button>
+      <button class="btn" id="btn-2" style="border-color:#ffb84d;">2 (RP)</button>
+      <button class="btn" id="btn-3" style="border-color:#4da6ff;">3 (LK)</button>
+      <button class="btn" id="btn-4" style="border-color:#c44dff;">4 (RK)</button>
+    </div>
+  </div>
+
+  <script src="characters.js"></script>
+  <script src="engine.js"></script>
+  <script>
+    const lib = document.createElement('script');
+        lib.src = ['https://cdnjs.', 'cloudflare', '.com/ajax/libs/three.js/r128/three.min.js'].join('');
+    
+    document.head.appendChild(lib);
+
+    let selectedIndex = 0, currentP1 = ROSTER[0], currentP2 = ROSTER[1];
+
+    function renderRoster() {
+      const grid = document.getElementById('roster-grid');
+      grid.innerHTML = '';
+      ROSTER.forEach((char, idx) => {
+        const card = document.createElement('div');
+        card.className = 'char-card' + (idx === selectedIndex ? ' selected' : '');
+        const hex = '#' + char.colors.glove.toString(16).padStart(6, '0');
+        card.innerHTML = `<div class="char-dot" style="background:${hex};"></div><h3>${char.name}</h3><span>${char.style}</span>`;
+        card.onclick = () => { selectedIndex = idx; currentP1 = ROSTER[idx]; renderRoster(); };
+        grid.appendChild(card);
+      });
+      const c = ROSTER[selectedIndex];
+      document.getElementById('prev-name').innerText = `${c.name} — ${c.style}`;
+      document.getElementById('prev-stats').innerText = `HP: ${c.hp} | Speed: ${Math.round(c.speed * 1000)}`;
+      const box = document.getElementById('prev-combos'); box.innerHTML = '';
+      Object.entries(c.combos).forEach(([seq, info]) => {
+        const tag = document.createElement('div');
+        tag.className = 'combo-tag';
+        tag.innerText = `[${seq}] ${info.name}${info.launcher ? ' 🚀' : ''}`;
+        box.appendChild(tag);
+      });
+    }
+
+    function launchBattle() {
+      if (typeof THREE === 'undefined') { alert('Sedang memuat 3D engine, coba tekan lagi dalam 2 detik!'); return; }
+      const enemies = ROSTER.filter((_, i) => i !== selectedIndex);
+      currentP2 = enemies[Math.floor(Math.random() * enemies.length)];
+      document.getElementById('select-screen').style.display = 'none';
+      startMatch(currentP1, currentP2);
+    }
+
+    function rematch() { startMatch(currentP1, currentP2); }
+    function backToSelect() {
+      document.getElementById('post-actions').style.display = 'none';
+      document.getElementById('select-screen').style.display = 'flex';
+    }
+
+    const bindHold = (id, keyName) => {
+      const el = document.getElementById(id);
+      el.addEventListener('touchstart', e => { e.preventDefault(); keys[keyName] = true; });
+      el.addEventListener('touchend', e => { e.preventDefault(); keys[keyName] = false; });
+    };
+    bindHold('btn-left', 'left'); bindHold('btn-right', 'right');
+    bindHold('btn-up', 'up'); bindHold('btn-down', 'down');
+    bindHold('btn-crouch', 'crouch'); bindHold('btn-guard', 'guard');
+
+    ['1', '2', '3', '4'].forEach(num => {
+      document.getElementById('btn-' + num).addEventListener('touchstart', e => {
+        e.preventDefault();
+        if (p1 && p2) performMove(p1, p2, num);
+      });
+    });
+
+    renderRoster();
+  </script>
+</body>
+</html>
